@@ -19,8 +19,6 @@ class AnalyticsService:
         chart_data = []
 
         for i in range(months - 1, -1, -1):
-            # Calculate target month/year relative to anchor_date
-            # Simple month subtraction logic
             month_calc = anchor_date.month - i
             year_calc = anchor_date.year
             while month_calc <= 0:
@@ -101,6 +99,29 @@ class AnalyticsService:
             extract('month', Transaction.transaction_date) == m,
             extract('year', Transaction.transaction_date) == y
         ).group_by(Transaction.category_id, Category.name, Category.color, Category.icon).all()
+
+        # Double check: if specific requested month/year has 0 categories, but user has expense transactions, fallback to latest expense month
+        if not results:
+            latest_txn = Transaction.query.filter(
+                Transaction.user_id == user_id,
+                Transaction.transaction_type == 'EXPENSE'
+            ).order_by(Transaction.transaction_date.desc()).first()
+            if latest_txn and latest_txn.transaction_date:
+                m = latest_txn.transaction_date.month
+                y = latest_txn.transaction_date.year
+
+                results = db.session.query(
+                    Transaction.category_id,
+                    Category.name.label('category_name'),
+                    Category.color.label('category_color'),
+                    Category.icon.label('category_icon'),
+                    func.sum(Transaction.amount).label('total')
+                ).join(Category, Transaction.category_id == Category.id).filter(
+                    Transaction.user_id == user_id,
+                    Transaction.transaction_type == 'EXPENSE',
+                    extract('month', Transaction.transaction_date) == m,
+                    extract('year', Transaction.transaction_date) == y
+                ).group_by(Transaction.category_id, Category.name, Category.color, Category.icon).all()
 
         total_exp = sum(float(r.total) for r in results) or 1.0
 

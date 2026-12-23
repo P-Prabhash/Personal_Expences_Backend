@@ -22,7 +22,7 @@ class DashboardService:
             ).count()
 
             if current_count == 0:
-                # Auto-fallback to the month and year of the user's most recent transaction
+                # Fallback to the month and year of the user's most recent transaction
                 latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
                 if latest_txn and latest_txn.transaction_date:
                     m = latest_txn.transaction_date.month
@@ -54,6 +54,28 @@ class DashboardService:
 
         total_income = float(income_query)
         total_expenses = float(expense_query)
+
+        # Double check: if specific requested month/year has 0, but user has transactions in MySQL, fallback to latest transaction month
+        if total_income == 0 and total_expenses == 0:
+            latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
+            if latest_txn and latest_txn.transaction_date:
+                m = latest_txn.transaction_date.month
+                y = latest_txn.transaction_date.year
+
+                total_income = float(db.session.query(func.coalesce(func.sum(Transaction.amount), 0)).filter(
+                    Transaction.user_id == user_id,
+                    Transaction.transaction_type == 'INCOME',
+                    extract('month', Transaction.transaction_date) == m,
+                    extract('year', Transaction.transaction_date) == y
+                ).scalar())
+
+                total_expenses = float(db.session.query(func.coalesce(func.sum(Transaction.amount), 0)).filter(
+                    Transaction.user_id == user_id,
+                    Transaction.transaction_type == 'EXPENSE',
+                    extract('month', Transaction.transaction_date) == m,
+                    extract('year', Transaction.transaction_date) == y
+                ).scalar())
+
         net_savings = total_income - total_expenses
         savings_percentage = (net_savings / total_income * 100.0) if total_income > 0 else 0.0
 

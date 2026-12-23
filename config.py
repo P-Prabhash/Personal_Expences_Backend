@@ -1,9 +1,25 @@
 import os
+import re
 from datetime import timedelta
 from dotenv import load_dotenv
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(basedir, '.env'))
+
+# Path to CA certificate
+CA_CERT_PATH = os.path.join(basedir, 'certificates', 'ca.pem')
+
+def clean_database_url(url: str) -> str:
+    """Strips unsupported ssl_mode and ssl-mode query parameters from database URLs."""
+    if not url:
+        return url
+    if url.startswith('mysql://'):
+        url = url.replace('mysql://', 'mysql+pymysql://', 1)
+    # Remove ssl-mode or ssl_mode parameters
+    url = re.sub(r'[\?&]ssl[-_]mode=[^&]*', '', url)
+    # Clean up trailing question mark or ampersand
+    url = re.sub(r'\?$', '', url)
+    return url
 
 class Config:
     APP_ENV = os.getenv('APP_ENV', 'development')
@@ -16,27 +32,32 @@ class Config:
     DB_USER = os.getenv('DB_USER', 'root')
     DB_PASSWORD = os.getenv('DB_PASSWORD', '')
     DB_NAME = os.getenv('DB_NAME', 'personal_finance_db')
-    DB_SSL = os.getenv('DB_SSL', 'false').lower() in ['true', '1', 'yes']
 
     # Database URI Resolution
     DATABASE_URL = os.getenv('DATABASE_URL') or os.getenv('JAWSDB_URL') or os.getenv('CLEARDB_DATABASE_URL')
     if DATABASE_URL:
-        if DATABASE_URL.startswith('mysql://'):
-            DATABASE_URL = DATABASE_URL.replace('mysql://', 'mysql+pymysql://', 1)
-        if 'ssl-mode=' in DATABASE_URL:
-            DATABASE_URL = DATABASE_URL.replace('ssl-mode=', 'ssl_mode=')
-        SQLALCHEMY_DATABASE_URI = DATABASE_URL
+        SQLALCHEMY_DATABASE_URI = clean_database_url(DATABASE_URL)
     else:
-        ssl_suffix = "?ssl_mode=REQUIRED" if DB_SSL else ""
         SQLALCHEMY_DATABASE_URI = (
-            f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}{ssl_suffix}"
+            f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
         )
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Engine Options with ssl_ca, ssl_verify_cert, ssl_verify_identity
+    connect_args = {}
+    if os.path.exists(CA_CERT_PATH):
+        connect_args = {
+            'ssl_ca': CA_CERT_PATH,
+            'ssl_verify_cert': True,
+            'ssl_verify_identity': True
+        }
+
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_size': 10,
         'pool_recycle': 3600,
         'pool_pre_ping': True,
+        'connect_args': connect_args
     }
 
     # JWT Configuration

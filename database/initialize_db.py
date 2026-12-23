@@ -24,13 +24,24 @@ def ensure_database_exists(config_obj):
         if parsed_name:
             db_name = parsed_name
 
+    # SSL CA certificate check
+    ca_cert_path = os.path.abspath(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'certificates', 'ca.pem'))
+    ssl_kwargs = {}
+    if os.path.exists(ca_cert_path):
+        ssl_kwargs = {
+            'ssl_ca': ca_cert_path,
+            'ssl_verify_cert': True,
+            'ssl_verify_identity': True
+        }
+
     try:
         conn = pymysql.connect(
             host=db_host,
             port=db_port,
             user=db_user,
             password=db_password,
-            autocommit=True
+            autocommit=True,
+            **ssl_kwargs
         )
         with conn.cursor() as cursor:
             cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")

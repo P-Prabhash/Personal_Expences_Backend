@@ -21,12 +21,13 @@ class Config:
     # Database URI Resolution
     DATABASE_URL = os.getenv('DATABASE_URL') or os.getenv('JAWSDB_URL') or os.getenv('CLEARDB_DATABASE_URL')
     if DATABASE_URL:
-        # Normalize postgres:// or mysql:// if provided by cloud hosting
         if DATABASE_URL.startswith('mysql://'):
             DATABASE_URL = DATABASE_URL.replace('mysql://', 'mysql+pymysql://', 1)
+        if 'ssl-mode=' in DATABASE_URL:
+            DATABASE_URL = DATABASE_URL.replace('ssl-mode=', 'ssl_mode=')
         SQLALCHEMY_DATABASE_URI = DATABASE_URL
     else:
-        ssl_suffix = "?ssl_mode=PREFERRED" if DB_SSL else ""
+        ssl_suffix = "?ssl_mode=REQUIRED" if DB_SSL else ""
         SQLALCHEMY_DATABASE_URI = (
             f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}{ssl_suffix}"
         )
@@ -70,9 +71,8 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     DB_NAME = 'test_personal_finance_db'
-    SQLALCHEMY_DATABASE_URI = (
-        f"mysql+pymysql://{Config.DB_USER}:{Config.DB_PASSWORD}@{Config.DB_HOST}:{Config.DB_PORT}/test_personal_finance_db?charset=utf8mb4"
-    )
+    SQLALCHEMY_DATABASE_URI = os.getenv('TEST_DATABASE_URL', 'sqlite:///:memory:')
+    SQLALCHEMY_ENGINE_OPTIONS = {}
 
 class ProductionConfig(Config):
     DEBUG = False

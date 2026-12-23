@@ -1,0 +1,27 @@
+[
+  {
+    "tag": "TOTAL_EXPENSE",
+    "patterns": ["how much did i spend", "total expenses this month", "food spending", "shopping expense"],
+    "response_key": "TOTAL_EXPENSE"
+  },
+  {
+    "tag": "TOTAL_INCOME",
+    "patterns": ["total income", "my earnings", "how much did i earn"],
+    "response_key": "TOTAL_INCOME"
+  },
+  {
+    "tag": "SAVINGS",
+    "patterns": ["how much saved", "net savings", "my savings rate"],
+    "response_key": "SAVINGS"
+  },
+  {
+    "tag": "BUDGET_STATUS",
+    "patterns": ["remaining budget", "budget limit", "budget status"],
+    "response_key": "BUDGET_STATUS"
+  },
+  {
+    "tag": "EXPENSE_PREDICTION",
+    "patterns": ["predicted expense next month", "spending forecast", "how much next month"],
+    "response_key": "EXPENSE_PREDICTION"
+  }
+]

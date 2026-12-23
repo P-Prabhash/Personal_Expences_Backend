@@ -1,0 +1,45 @@
+{
+  "intents": [
+    {
+      "intent": "TOTAL_EXPENSE",
+      "examples": [
+        "How much did I spend this month?",
+        "What are my total expenses?",
+        "Show my total spending",
+        "How much money did I spend on food?"
+      ]
+    },
+    {
+      "intent": "TOTAL_INCOME",
+      "examples": [
+        "What is my total income?",
+        "How much did I earn this month?",
+        "Show my salary income"
+      ]
+    },
+    {
+      "intent": "SAVINGS",
+      "examples": [
+        "How much money did I save?",
+        "What is my net savings?",
+        "Show my monthly savings percentage"
+      ]
+    },
+    {
+      "intent": "BUDGET_STATUS",
+      "examples": [
+        "How much budget is remaining?",
+        "What is my budget utilization?",
+        "Am I exceeding my budget?"
+      ]
+    },
+    {
+      "intent": "EXPENSE_PREDICTION",
+      "examples": [
+        "What is my predicted expense for next month?",
+        "Forecast my spending for next month",
+        "How much will I spend next month?"
+      ]
+    }
+  ]
+}

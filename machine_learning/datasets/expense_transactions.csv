@@ -1,0 +1,35 @@
+text,category
+"swiggy food order biryani",Food
+"zomato dinner delivery pizza",Food
+"supermarket groceries rice milk eggs",Food
+"restaurant dinner bill paid",Food
+"kfc chicken burger combo",Food
+"mcdonalds meal fries coke",Food
+"starbucks coffee cappuccino",Food
+"dominos pizza delivery",Food
+"bigbasket fresh vegetables grocery",Food
+"bakery cake bread pastry",Food
+"uber cab ride to office",Transportation
+"ola auto fare ride",Transportation
+"rapido bike taxi trip",Transportation
+"petrol pump fuel filling car",Transportation
+"hpcl gas station diesel",Transportation
+"bescom electricity bill payment",Utilities
+"airtel postpaid mobile bill",Utilities
+"jio fiber broadband recharge",Utilities
+"water supply bill municipal",Utilities
+"coursera python course certification",Education
+"udemy web development course",Education
+"college tuition fee semester 1",Education
+"textbook bookstore purchase",Education
+"apollo pharmacy medicines tablets",Healthcare
+"fortis hospital consultation doctor fee",Healthcare
+"dental clinic teeth cleaning",Healthcare
+"amazon shopping electronics headphones",Shopping
+"flipkart fashion clothes t-shirt",Shopping
+"myntra shoes sneakers purchase",Shopping
+"zara jacket denim shirt",Shopping
+"netflix monthly subscription 4k",Entertainment
+"spotify premium music subscription",Entertainment
+"bookmyshow movie tickets theater",Entertainment
+"pvr cinemas popcorn movie",Entertainment

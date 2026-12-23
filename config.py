@@ -16,11 +16,21 @@ class Config:
     DB_USER = os.getenv('DB_USER', 'root')
     DB_PASSWORD = os.getenv('DB_PASSWORD', '')
     DB_NAME = os.getenv('DB_NAME', 'personal_finance_db')
+    DB_SSL = os.getenv('DB_SSL', 'false').lower() in ['true', '1', 'yes']
 
-    # SQLAlchemy URI with PyMySQL
-    SQLALCHEMY_DATABASE_URI = (
-        f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
-    )
+    # Database URI Resolution
+    DATABASE_URL = os.getenv('DATABASE_URL') or os.getenv('JAWSDB_URL') or os.getenv('CLEARDB_DATABASE_URL')
+    if DATABASE_URL:
+        # Normalize postgres:// or mysql:// if provided by cloud hosting
+        if DATABASE_URL.startswith('mysql://'):
+            DATABASE_URL = DATABASE_URL.replace('mysql://', 'mysql+pymysql://', 1)
+        SQLALCHEMY_DATABASE_URI = DATABASE_URL
+    else:
+        ssl_suffix = "?ssl_mode=PREFERRED" if DB_SSL else ""
+        SQLALCHEMY_DATABASE_URI = (
+            f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}{ssl_suffix}"
+        )
+
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_size': 10,

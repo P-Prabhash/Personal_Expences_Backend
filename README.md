@@ -15,8 +15,9 @@ A complete, modular, secure, and efficient backend API built using Python Flask,
 - **NLP Financial Chatbot:** Natural language financial assistant answering user queries directly from database financial records.
 - **Real-Time Synchronization:** Socket.IO private user room broadcasting for instant sync across Flutter Mobile and Web apps.
 - **PDF Financial Reports:** Automated downloadable monthly summary PDF report generation using ReportLab.
+- **Render Production Ready:** Configured with Gunicorn gthread workers, Python 3.11 pinning, Dockerfile support for OCR, and dynamic environment variables.
 
-## Installation and Execution
+## Local Installation and Execution
 
 1. Clone or navigate to the backend directory:
    ```bash
@@ -46,6 +47,19 @@ A complete, modular, secure, and efficient backend API built using Python Flask,
    python app.py
    ```
    The application will start at `http://localhost:5000`.
+
+## Render Cloud Deployment
+
+### Method 1: Native Python Web Service
+- **Runtime:** Python
+- **Python Version:** `3.11.11` (configured via `.python-version`)
+- **Build Command:** `pip install --upgrade pip setuptools wheel && pip install -r requirements.txt && python -m spacy download en_core_web_sm`
+- **Start Command:** `gunicorn --worker-class gthread --workers 1 --threads 8 --bind 0.0.0.0:$PORT app:app`
+- **Health Check Path:** `/api/v1/health`
+
+### Method 2: Docker Web Service (Recommended for Tesseract OCR Support)
+- **Runtime:** Docker (uses root `Dockerfile`)
+- Builds a Linux container with `tesseract-ocr`, `libgl1-mesa-glx`, Python 3.11, and pre-compiled dependencies.
 
 ## API Documentation & OpenAPI
 - Interactive API Documentation: `http://localhost:5000/api/v1/docs`

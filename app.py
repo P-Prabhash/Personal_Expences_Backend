@@ -77,8 +77,10 @@ def create_app(config_name=None):
 
     return app
 
+# WSGI Application Instance for Gunicorn / Render
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
     host = os.getenv('HOST', '0.0.0.0')
     port = int(os.getenv('PORT', 5000))
     socketio.run(app, host=host, port=port, debug=app.config['DEBUG'])

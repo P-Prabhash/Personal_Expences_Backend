@@ -15,7 +15,7 @@ def ensure_database_exists(config_obj):
     db_user = config_obj.get('DB_USER', 'root') if hasattr(config_obj, 'get') else getattr(config_obj, 'DB_USER', 'root')
     db_password = config_obj.get('DB_PASSWORD', '') if hasattr(config_obj, 'get') else getattr(config_obj, 'DB_PASSWORD', '')
 
-    # Parse DB_NAME from SQLALCHEMY_DATABASE_URI if available to handle test_personal_finance_db
+    # Parse DB_NAME from SQLALCHEMY_DATABASE_URI if available to handle test_personal_finance_db or cloud DB URIs
     db_uri = config_obj.get('SQLALCHEMY_DATABASE_URI', '') if hasattr(config_obj, 'get') else getattr(config_obj, 'SQLALCHEMY_DATABASE_URI', '')
     db_name = config_obj.get('DB_NAME', 'personal_finance_db') if hasattr(config_obj, 'get') else getattr(config_obj, 'DB_NAME', 'personal_finance_db')
 
@@ -38,7 +38,7 @@ def ensure_database_exists(config_obj):
         logger.info(f"Database '{db_name}' checked/created successfully.")
         return True
     except Exception as e:
-        logger.error(f"Failed to check or create database '{db_name}': {str(e)}")
+        logger.info(f"Database check notice for '{db_name}': {str(e)}")
         return False
 
 def initialize_backend(app: Flask):
@@ -60,15 +60,14 @@ def initialize_backend(app: Flask):
         logger.info("Storage directories initialized.")
 
         # 2. Database existence & table creation
-        db_ok = ensure_database_exists(app.config)
-        if db_ok:
-            try:
-                db.create_all()
-                logger.info("Database tables initialized.")
-                seed_default_categories()
-                seed_initial_products()
-            except Exception as e:
-                logger.error(f"Database table creation failed: {str(e)}")
+        ensure_database_exists(app.config)
+        try:
+            db.create_all()
+            logger.info("Database tables initialized.")
+            seed_default_categories()
+            seed_initial_products()
+        except Exception as e:
+            logger.error(f"Database table creation failed: {str(e)}")
 
         # 3. Check OCR availability
         tesseract_available = False

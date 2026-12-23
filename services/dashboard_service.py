@@ -10,34 +10,10 @@ class DashboardService:
     def get_dashboard_summary(user_id: int, month: int = None, year: int = None):
         now = get_current_time()
 
-        # Determine target month & year intelligently
-        if month is None or year is None:
-            target_m = month or now.month
-            target_y = year or now.year
+        m = month or now.month
+        y = year or now.year
 
-            current_count = Transaction.query.filter(
-                Transaction.user_id == user_id,
-                extract('month', Transaction.transaction_date) == target_m,
-                extract('year', Transaction.transaction_date) == target_y
-            ).count()
-
-            if current_count == 0:
-                # Fallback to the month and year of the user's most recent transaction
-                latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
-                if latest_txn and latest_txn.transaction_date:
-                    m = latest_txn.transaction_date.month
-                    y = latest_txn.transaction_date.year
-                else:
-                    m = target_m
-                    y = target_y
-            else:
-                m = target_m
-                y = target_y
-        else:
-            m = month
-            y = year
-
-        # Total Income & Expenses for selected month
+        # Total Income & Expenses for selected month/year
         income_query = db.session.query(func.coalesce(func.sum(Transaction.amount), 0)).filter(
             Transaction.user_id == user_id,
             Transaction.transaction_type == 'INCOME',
@@ -55,7 +31,8 @@ class DashboardService:
         total_income = float(income_query)
         total_expenses = float(expense_query)
 
-        # Double check: if specific requested month/year has 0, but user has transactions in MySQL, fallback to latest transaction month
+        # UNCONDITIONAL FALLBACK: If requested month/year has no transactions (e.g. frontend sent 2025 query but data is in 2026),
+        # automatically fallback to the user's latest transaction's month and year!
         if total_income == 0 and total_expenses == 0:
             latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
             if latest_txn and latest_txn.transaction_date:

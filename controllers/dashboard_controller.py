@@ -17,7 +17,10 @@ class DashboardController:
         user_id = int(get_jwt_identity())
         limit = request.args.get('limit', default=10, type=int)
         recent = DashboardService.get_recent_transactions(user_id, limit)
-        return success_response(data=recent, status_code=200)
+        return success_response(data={
+            "transactions": recent,
+            "recent_transactions": recent
+        }, status_code=200)
 
     @staticmethod
     def get_budget_status():

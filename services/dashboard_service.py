@@ -2,6 +2,7 @@ from datetime import datetime
 from sqlalchemy import extract, func
 from extensions import db
 from models.transaction import Transaction
+from models.category import Category
 from models.budget import Budget
 from utils.date_utils import get_current_time
 
@@ -66,35 +67,58 @@ class DashboardService:
         remaining_budget = max(total_budget - total_expenses, 0.0)
         budget_utilization = (total_expenses / total_budget * 100.0) if total_budget > 0 else 0.0
 
-        # Highest spending category
-        highest_cat = db.session.query(
+        # Category Wise Breakdown
+        cat_results = db.session.query(
             Transaction.category_id,
-            func.sum(Transaction.amount).label('cat_sum')
-        ).filter(
+            Category.name.label('category_name'),
+            Category.color.label('category_color'),
+            func.sum(Transaction.amount).label('total')
+        ).join(Category, Transaction.category_id == Category.id).filter(
             Transaction.user_id == user_id,
             Transaction.transaction_type == 'EXPENSE',
             extract('month', Transaction.transaction_date) == m,
             extract('year', Transaction.transaction_date) == y
-        ).group_by(Transaction.category_id).order_by(func.sum(Transaction.amount).desc()).first()
+        ).group_by(Transaction.category_id, Category.name, Category.color).all()
 
+        total_cat_exp = sum(float(r.total) for r in cat_results) or 1.0
+        category_wise_list = [
+            {
+                "category_name": r.category_name,
+                "amount": float(r.total),
+                "percentage": round(float(r.total) / total_cat_exp * 100.0, 2),
+                "color": r.category_color
+            }
+            for r in cat_results
+        ]
+
+        # Highest spending category
         highest_spending_category = "None"
-        if highest_cat and highest_cat.category_id:
-            from models.category import Category
-            cat = Category.query.get(highest_cat.category_id)
-            if cat:
-                highest_spending_category = cat.name
+        if cat_results:
+            top_cat = max(cat_results, key=lambda x: x.total)
+            highest_spending_category = top_cat.category_name
+
+        # Recent Transactions
+        recent_txns = Transaction.query.filter_by(user_id=user_id).order_by(
+            Transaction.transaction_date.desc(), Transaction.id.desc()
+        ).limit(10).all()
+        recent_list = [t.to_dict() for t in recent_txns]
 
         return {
             "month": m,
             "year": y,
             "total_income": total_income,
             "total_expenses": total_expenses,
+            "total_expense": total_expenses,
             "net_savings": net_savings,
             "savings_percentage": round(savings_percentage, 2),
             "monthly_budget": total_budget,
             "remaining_budget": remaining_budget,
+            "budget_utilization": round(budget_utilization, 2),
             "budget_utilization_percentage": round(budget_utilization, 2),
-            "highest_spending_category": highest_spending_category
+            "highest_spending_category": highest_spending_category,
+            "category_wise": category_wise_list,
+            "category_breakdown": category_wise_list,
+            "recent_transactions": recent_list
         }
 
     @staticmethod

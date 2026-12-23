@@ -9,8 +9,33 @@ class DashboardService:
     @staticmethod
     def get_dashboard_summary(user_id: int, month: int = None, year: int = None):
         now = get_current_time()
-        m = month or now.month
-        y = year or now.year
+
+        # Determine target month & year intelligently
+        if month is None or year is None:
+            target_m = month or now.month
+            target_y = year or now.year
+
+            current_count = Transaction.query.filter(
+                Transaction.user_id == user_id,
+                extract('month', Transaction.transaction_date) == target_m,
+                extract('year', Transaction.transaction_date) == target_y
+            ).count()
+
+            if current_count == 0:
+                # Auto-fallback to the month and year of the user's most recent transaction
+                latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
+                if latest_txn and latest_txn.transaction_date:
+                    m = latest_txn.transaction_date.month
+                    y = latest_txn.transaction_date.year
+                else:
+                    m = target_m
+                    y = target_y
+            else:
+                m = target_m
+                y = target_y
+        else:
+            m = month
+            y = year
 
         # Total Income & Expenses for selected month
         income_query = db.session.query(func.coalesce(func.sum(Transaction.amount), 0)).filter(

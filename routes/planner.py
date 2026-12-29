@@ -18,6 +18,9 @@ planner = Blueprint('planner', __name__)
 @planner.before_request
 @jwt_required()
 def authenticate():
+    # Flask handles CORS preflight before the browser sends credentials.
+    if request.method == 'OPTIONS':
+        return None
     g.uid = int(get_jwt_identity())
     account = db.session.get(User, g.uid)
     if not account or not account.is_active:

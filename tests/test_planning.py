@@ -129,3 +129,16 @@ def test_commit_notifications(app, client, auth_headers):
     assert visitor.get_received() == []
     owner.disconnect()
     visitor.disconnect()
+
+
+def test_browser_preflight(client):
+    for path, method in [('financial-health', 'GET'), ('financial-health/history', 'GET'),
+                         ('savings-goals', 'POST'), ('savings-goals/1', 'PUT'),
+                         ('savings-goals/1', 'DELETE'), ('savings-goals/1/contributions', 'POST'),
+                         ('spending-insights', 'GET'), ('spending-insights/recurring', 'GET'),
+                         ('spending-insights/anomalies', 'GET'), ('assistant/query', 'POST')]:
+        result = client.options(ROOT+path, headers={'Origin': 'http://localhost:8080',
+            'Access-Control-Request-Method': method, 'Access-Control-Request-Headers':'authorization,content-type'})
+        assert result.status_code == 200
+        assert method in result.headers['Allow']
+        assert client.open(ROOT+path, method=method).status_code == 401

@@ -95,4 +95,6 @@ class BarcodeService:
         db.session.add(item)
         db.session.commit()
 
+        from services.transaction_service import TransactionService
+        TransactionService._on_transaction_change(user_id, 'create', txn)
         return txn.to_dict(), None

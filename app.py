@@ -43,13 +43,17 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     jwt.init_app(app)
     setup_jwt_callbacks(app)
+    # Register decorators before init_app so every app instance gets the handlers.
+    import sockets  # noqa: F401
     socketio.init_app(app, cors_allowed_origins="*")
 
     # Register Error Handlers
     register_error_handlers(app)
 
     # Register Blueprints with /api/v1 prefix
+    from routes.planner import planner
     api_prefix = '/api/v1'
+    app.register_blueprint(planner, url_prefix=api_prefix)
     app.register_blueprint(health_bp, url_prefix=api_prefix)
     app.register_blueprint(auth_bp, url_prefix=f'{api_prefix}/auth')
     app.register_blueprint(dashboard_bp, url_prefix=f'{api_prefix}/dashboard')
@@ -66,8 +70,6 @@ def create_app(config_name=None):
     app.register_blueprint(report_bp, url_prefix=f'{api_prefix}/reports')
     app.register_blueprint(profile_bp, url_prefix=f'{api_prefix}/profile')
 
-    # Register SocketIO Handlers
-    import sockets
 
     # Run Database & App Initializations
     initialize_backend(app)

@@ -18,7 +18,7 @@ class SynchronizationService:
             'action': action,
             'transaction': transaction_data
         }
-        SynchronizationService.emit_to_user(user_id, 'transaction_created' if action == 'create' else 'transaction_updated', payload)
+        SynchronizationService.emit_to_user(user_id, {'create': 'transaction_created', 'delete': 'transaction_deleted'}.get(action, 'transaction_updated'), payload)
         SynchronizationService.emit_to_user(user_id, 'dashboard_updated', {'reason': f'transaction_{action}'})
 
     @staticmethod

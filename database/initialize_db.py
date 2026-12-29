@@ -71,7 +71,8 @@ def initialize_backend(app: Flask):
         logger.info("Storage directories initialized.")
 
         # 2. Database existence & table creation
-        ensure_database_exists(app.config)
+        if not app.testing:
+            ensure_database_exists(app.config)
         try:
             db.create_all()
             logger.info("Database tables initialized.")

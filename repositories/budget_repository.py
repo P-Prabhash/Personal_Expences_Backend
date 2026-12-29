@@ -1,4 +1,5 @@
 from extensions import db
+from services.synchronization_service import SynchronizationService
 from models.budget import Budget
 
 class BudgetRepository:
@@ -22,15 +23,21 @@ class BudgetRepository:
     @staticmethod
     def create(budget: Budget) -> Budget:
         db.session.add(budget)
+        uid = budget.user_id
         db.session.commit()
+        SynchronizationService.emit_to_user(uid, 'budget_updated', {})
         return budget
 
     @staticmethod
     def update(budget: Budget) -> Budget:
+        uid = budget.user_id
         db.session.commit()
+        SynchronizationService.emit_to_user(uid, 'budget_updated', {})
         return budget
 
     @staticmethod
     def delete(budget: Budget) -> None:
         db.session.delete(budget)
+        uid = budget.user_id
         db.session.commit()
+        SynchronizationService.emit_to_user(uid, 'budget_updated', {})

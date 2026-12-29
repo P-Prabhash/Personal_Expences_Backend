@@ -32,8 +32,7 @@ class DashboardService:
         total_income = float(income_query)
         total_expenses = float(expense_query)
 
-        # UNCONDITIONAL FALLBACK: If requested month/year has no transactions (e.g. frontend sent 2025 query but data is in 2026),
-        # automatically fallback to the user's latest transaction's month and year!
+        # UNCONDITIONAL FALLBACK: If requested month/year has no transactions, fallback to latest transaction month/year
         if total_income == 0 and total_expenses == 0:
             latest_txn = Transaction.query.filter_by(user_id=user_id).order_by(Transaction.transaction_date.desc()).first()
             if latest_txn and latest_txn.transaction_date:
@@ -67,13 +66,13 @@ class DashboardService:
         remaining_budget = max(total_budget - total_expenses, 0.0)
         budget_utilization = (total_expenses / total_budget * 100.0) if total_budget > 0 else 0.0
 
-        # Category Wise Breakdown
+        # Category Wise Breakdown (outerjoin to ensure all transactions are accounted for)
         cat_results = db.session.query(
             Transaction.category_id,
-            Category.name.label('category_name'),
-            Category.color.label('category_color'),
+            func.coalesce(Category.name, 'General').label('category_name'),
+            func.coalesce(Category.color, '#9E9E9E').label('category_color'),
             func.sum(Transaction.amount).label('total')
-        ).join(Category, Transaction.category_id == Category.id).filter(
+        ).outerjoin(Category, Transaction.category_id == Category.id).filter(
             Transaction.user_id == user_id,
             Transaction.transaction_type == 'EXPENSE',
             extract('month', Transaction.transaction_date) == m,
@@ -91,13 +90,11 @@ class DashboardService:
             for r in cat_results
         ]
 
-        # Highest spending category
         highest_spending_category = "None"
         if cat_results:
             top_cat = max(cat_results, key=lambda x: x.total)
             highest_spending_category = top_cat.category_name
 
-        # Recent Transactions
         recent_txns = Transaction.query.filter_by(user_id=user_id).order_by(
             Transaction.transaction_date.desc(), Transaction.id.desc()
         ).limit(10).all()

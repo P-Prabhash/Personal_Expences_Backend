@@ -7,15 +7,36 @@ from utils.logger import logger
 class ExcelExtractionService:
     @staticmethod
     def generate_sample_template() -> bytes:
-        """Generates a downloadable sample Excel template for statement import."""
+        """Generates a downloadable sample Excel template containing 10 transactions (₹25,000 income, ₹4,300 expenses)."""
         data = {
-            'date': ['2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04'],
-            'merchant': ['Salary Corp', 'Swiggy', 'Amazon', 'Electric Bill'],
-            'category': ['Income', 'Food & Dining', 'Shopping', 'Utilities'],
-            'payment_mode': ['NET_BANKING', 'UPI', 'CARD', 'NET_BANKING'],
-            'type': ['INCOME', 'EXPENSE', 'EXPENSE', 'EXPENSE'],
-            'amount': [50000.00, 450.05, 1299.00, 1500.00],
-            'description': ['Monthly Salary', 'Lunch order', 'Online shopping', 'Electricity utility bill']
+            'date': [
+                '2025-01-01', '2025-01-02', '2025-01-03', '2025-01-04', '2025-01-05',
+                '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10'
+            ],
+            'merchant': [
+                'Tech Corp', 'SuperMarket', 'Uber', 'Electricity Board', 'Restaurant',
+                'Coffee Shop', 'Online Store', 'Mobile Recharge', 'Pharmacy', 'Cinema'
+            ],
+            'category': [
+                'Income', 'Groceries', 'Transport', 'Utilities', 'Food & Dining',
+                'Food & Dining', 'Shopping', 'Utilities', 'Health', 'Entertainment'
+            ],
+            'payment_mode': [
+                'NET_BANKING', 'UPI', 'UPI', 'NET_BANKING', 'CARD',
+                'UPI', 'CARD', 'UPI', 'CASH', 'CARD'
+            ],
+            'type': [
+                'INCOME', 'EXPENSE', 'EXPENSE', 'EXPENSE', 'EXPENSE',
+                'EXPENSE', 'EXPENSE', 'EXPENSE', 'EXPENSE', 'EXPENSE'
+            ],
+            'amount': [
+                25000.00, 1000.00, 500.00, 800.00, 500.00,
+                200.00, 500.00, 300.00, 300.00, 200.00
+            ],
+            'description': [
+                'Monthly Salary', 'Monthly Groceries', 'Cab commute', 'Power bill', 'Dinner',
+                'Coffee', 'Gadget accessory', 'Prepaid recharge', 'Medicines', 'Movie tickets'
+            ]
         }
         df = pd.DataFrame(data)
         output = io.BytesIO()

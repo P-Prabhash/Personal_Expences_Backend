@@ -11,6 +11,7 @@ python-dotenv==1.0.1
 Werkzeug==3.0.3
 scikit-learn==1.5.0
 pandas==2.2.2
+openpyxl==3.1.2
 numpy==1.26.4
 spacy==3.7.4
 PyMuPDF==1.24.5

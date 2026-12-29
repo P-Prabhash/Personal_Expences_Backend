@@ -1,10 +1,22 @@
-from flask import request
+import io
+from flask import request, send_file
 from flask_jwt_extended import get_jwt_identity
 from repositories.document_repository import DocumentRepository
 from services.document_service import DocumentService
+from services.excel_extraction_service import ExcelExtractionService
 from utils.response_utils import success_response, error_response
 
 class DocumentController:
+    @staticmethod
+    def download_excel_template():
+        template_bytes = ExcelExtractionService.generate_sample_template()
+        return send_file(
+            io.BytesIO(template_bytes),
+            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            as_attachment=True,
+            download_name='sample_statement_template.xlsx'
+        )
+
     @staticmethod
     def upload_document():
         user_id = int(get_jwt_identity())
@@ -12,7 +24,7 @@ class DocumentController:
             return error_response(message="No file uploaded", status_code=400)
 
         file_obj = request.files['file']
-        doc_type = request.form.get('document_type', 'RECEIPT')
+        doc_type = request.form.get('document_type', 'EXCEL_STATEMENT')
 
         result, err = DocumentService.process_uploaded_document(file_obj, user_id, doc_type)
         if err:

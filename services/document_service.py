@@ -8,6 +8,7 @@ from repositories.document_repository import DocumentRepository
 from services.pdf_extraction_service import PDFExtractionService
 from services.receipt_ocr_service import ReceiptOCRService
 from services.nlp_extraction_service import NLPExtractionService
+from services.excel_extraction_service import ExcelExtractionService
 from services.duplicate_detection_service import DuplicateDetectionService
 from services.classification_service import ClassificationService
 from services.transaction_service import TransactionService
@@ -17,18 +18,21 @@ from utils.logger import logger
 
 class DocumentService:
     @staticmethod
-    def process_uploaded_document(file_obj, user_id: int, document_type: str = 'RECEIPT'):
+    def process_uploaded_document(file_obj, user_id: int, document_type: str = 'EXCEL_STATEMENT'):
         if not file_obj or not allowed_file(file_obj.filename):
-            return None, "Invalid file format. Allowed formats: PDF, PNG, JPG, JPEG."
+            return None, "Invalid file format. Allowed formats: XLSX, PDF, PNG, JPG, JPEG."
 
         orig_filename = file_obj.filename
         stored_filename = generate_safe_filename(orig_filename, user_id)
 
         ext = orig_filename.rsplit('.', 1)[1].lower()
-        if ext == 'pdf':
-            folder = current_app.config['BANK_STATEMENTS_FOLDER'] if document_type == 'BANK_STATEMENT' else current_app.config['TRANSACTION_PDFS_FOLDER']
+        if ext in ['xlsx', 'xls']:
+            document_type = 'EXCEL_STATEMENT'
+            folder = current_app.config.get('BANK_STATEMENTS_FOLDER', 'storage/bank_statements')
+        elif ext == 'pdf':
+            folder = current_app.config.get('BANK_STATEMENTS_FOLDER', 'storage/bank_statements')
         else:
-            folder = current_app.config['RECEIPTS_FOLDER']
+            folder = current_app.config.get('RECEIPTS_FOLDER', 'storage/receipts')
 
         if not os.path.exists(folder):
             os.makedirs(folder, exist_ok=True)
@@ -57,27 +61,44 @@ class DocumentService:
         db.session.commit()
 
         try:
-            if ext == 'pdf':
+            extracted_items = []
+            if ext in ['xlsx', 'xls']:
+                extracted_items, err = ExcelExtractionService.extract_transactions_from_excel(file_path)
+                if err:
+                    doc.processing_status = 'FAILED'
+                    doc.error_message = err
+                    db.session.commit()
+                    return doc.to_dict(), err
+            elif ext == 'pdf':
                 raw_text = PDFExtractionService.extract_text_from_pdf(file_path)
+                if raw_text and len(raw_text.strip()) > 5:
+                    extracted_items = NLPExtractionService.extract_financial_entities(raw_text)
             else:
                 raw_text = ReceiptOCRService.extract_text_from_image(file_path)
+                if raw_text and len(raw_text.strip()) > 5:
+                    extracted_items = NLPExtractionService.extract_financial_entities(raw_text)
 
-            if not raw_text or len(raw_text.strip()) < 5:
-                doc.processing_status = 'FAILED'
-                doc.error_message = "Could not extract legible text from document."
-                db.session.commit()
-                return doc.to_dict(), "No legible financial text could be extracted from document."
-
-            extracted_items = NLPExtractionService.extract_financial_entities(raw_text)
             if not extracted_items:
                 doc.processing_status = 'FAILED'
                 doc.error_message = "No financial transaction patterns found in document."
                 db.session.commit()
-                return doc.to_dict(), "No financial transactions found in document text."
+                return doc.to_dict(), "No financial transactions found in document."
 
             extracted_records = []
             for item in extracted_items:
-                cat, conf = ClassificationService.predict_category(item['merchant_name'], item['description'])
+                cat_id = None
+                conf = 0.95
+                if 'category_name' in item and item['category_name']:
+                    from models.category import Category
+                    cat = Category.query.filter_by(user_id=user_id, category_name=item['category_name']).first()
+                    if not cat:
+                        cat = Category.query.filter_by(user_id=None, category_name=item['category_name']).first()
+                    if cat:
+                        cat_id = cat.id
+
+                if not cat_id:
+                    cat, conf = ClassificationService.predict_category(item['merchant_name'], item['description'])
+                    cat_id = cat.id if cat else None
 
                 is_dup = DuplicateDetectionService.check_duplicate_transaction(
                     user_id=user_id,
@@ -94,7 +115,7 @@ class DocumentService:
                     amount=item['amount'],
                     transaction_type=item['transaction_type'],
                     payment_mode=item['payment_mode'],
-                    predicted_category_id=cat.id if cat else None,
+                    predicted_category_id=cat_id,
                     confidence_score=conf,
                     duplicate_status=is_dup,
                     confirmation_status='PENDING'

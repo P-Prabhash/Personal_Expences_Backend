@@ -6,6 +6,11 @@ from schemas.document_schema import DocumentConfirmSchema
 
 document_bp = Blueprint('document', __name__, url_prefix='/documents')
 
+@document_bp.route('/excel-template', methods=['GET'])
+@jwt_required()
+def download_excel_template():
+    return DocumentController.download_excel_template()
+
 @document_bp.route('/upload', methods=['POST'])
 @jwt_required()
 def upload_document():

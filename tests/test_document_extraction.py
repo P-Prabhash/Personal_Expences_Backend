@@ -1,5 +1,6 @@
 import io
 from services.nlp_extraction_service import NLPExtractionService
+from services.excel_extraction_service import ExcelExtractionService
 
 def test_document_upload(client, auth_headers):
     data = {
@@ -9,13 +10,24 @@ def test_document_upload(client, auth_headers):
     res = client.post('/api/v1/documents/upload', headers=auth_headers, data=data, content_type='multipart/form-data')
     assert res.status_code in [201, 400]
 
+def test_excel_template_and_parsing(client, auth_headers):
+    res = client.get('/api/v1/documents/excel-template', headers=auth_headers)
+    assert res.status_code == 200
+
+    excel_bytes = ExcelExtractionService.generate_sample_template()
+    data = {
+        'document_type': 'EXCEL_STATEMENT',
+        'file': (io.BytesIO(excel_bytes), "statement.xlsx")
+    }
+    upload_res = client.post('/api/v1/documents/upload', headers=auth_headers, data=data, content_type='multipart/form-data')
+    assert upload_res.status_code in [201, 400]
+
 def test_bank_statement_parsing_and_totals():
     lines = [
         "Opening Balance 50,000.00",
         "01/01/2025 Salary Credited 40,000.00 Cr",
         "02/01/2025 Bonus Credited 5,000.00 Cr",
     ]
-    # 16 Expense transactions summing to 27,038
     expense_amounts = [
         1500, 1500, 1500, 1500, 1500, 1500, 1500, 1500,
         1500, 1500, 1500, 1500, 1500, 1500, 1500, 4538

@@ -24,17 +24,18 @@ class DocumentService:
         orig_filename = file_obj.filename
         stored_filename = generate_safe_filename(orig_filename, user_id)
 
-        # Save file to appropriate storage path
         ext = orig_filename.rsplit('.', 1)[1].lower()
         if ext == 'pdf':
             folder = current_app.config['BANK_STATEMENTS_FOLDER'] if document_type == 'BANK_STATEMENT' else current_app.config['TRANSACTION_PDFS_FOLDER']
         else:
             folder = current_app.config['RECEIPTS_FOLDER']
 
+        if not os.path.exists(folder):
+            os.makedirs(folder, exist_ok=True)
+
         file_path = os.path.join(folder, stored_filename)
         file_obj.save(file_path)
 
-        # File stats & hash
         file_size = os.path.getsize(file_path)
         file_hash = compute_file_hash(file_path)
 
@@ -43,7 +44,6 @@ class DocumentService:
             os.remove(file_path)
             return None, "Duplicate document upload detected. This document has already been processed."
 
-        # Create Document record
         doc = Document(
             user_id=user_id,
             original_filename=orig_filename,
@@ -56,7 +56,6 @@ class DocumentService:
         db.session.add(doc)
         db.session.commit()
 
-        # Pipeline: Text extraction -> NLP -> Extracted Transactions
         try:
             if ext == 'pdf':
                 raw_text = PDFExtractionService.extract_text_from_pdf(file_path)
@@ -76,13 +75,10 @@ class DocumentService:
                 db.session.commit()
                 return doc.to_dict(), "No financial transactions found in document text."
 
-            # Save to ExtractedTransactions
             extracted_records = []
             for item in extracted_items:
-                # Classify category
                 cat, conf = ClassificationService.predict_category(item['merchant_name'], item['description'])
 
-                # Duplicate transaction check
                 is_dup = DuplicateDetectionService.check_duplicate_transaction(
                     user_id=user_id,
                     amount=item['amount'],
@@ -109,7 +105,6 @@ class DocumentService:
             doc.processing_status = 'COMPLETED'
             db.session.commit()
 
-            # Emit Socket.IO Event
             SynchronizationService.notify_document_processed(user_id, doc.to_dict())
 
             return {
@@ -139,33 +134,61 @@ class DocumentService:
         if not extracted_list:
             return None, "No valid pending extracted transactions found for confirmation."
 
+        imported_count = 0
+        skipped_count = 0
+        failed_count = 0
         created_txns = []
+
         for ext_tx in extracted_list:
             if ext_tx.confirmation_status == 'CONFIRMED':
+                skipped_count += 1
                 continue
 
-            txn_dict, err = TransactionService.create_transaction(
-                user_id=user_id,
-                transaction_type=ext_tx.transaction_type,
-                amount=float(ext_tx.amount),
-                category_id=ext_tx.predicted_category_id,
-                merchant_name=ext_tx.merchant_name,
-                description=ext_tx.description,
-                transaction_date_str=ext_tx.transaction_date.strftime('%Y-%m-%d') if ext_tx.transaction_date else None,
-                payment_mode=ext_tx.payment_mode,
-                entry_source=doc.document_type,
-                document_id=doc.id
-            )
-            if txn_dict:
-                ext_tx.confirmation_status = 'CONFIRMED'
-                created_txns.append(txn_dict)
+            try:
+                is_dup = DuplicateDetectionService.check_duplicate_transaction(
+                    user_id=user_id,
+                    amount=ext_tx.amount,
+                    transaction_date=ext_tx.transaction_date,
+                    merchant_name=ext_tx.merchant_name
+                )
+                if is_dup:
+                    skipped_count += 1
+                    ext_tx.confirmation_status = 'SKIPPED'
+                    continue
+
+                txn_dict, err = TransactionService.create_transaction(
+                    user_id=user_id,
+                    transaction_type=ext_tx.transaction_type,
+                    amount=float(ext_tx.amount),
+                    category_id=ext_tx.predicted_category_id,
+                    merchant_name=ext_tx.merchant_name,
+                    description=ext_tx.description,
+                    transaction_date_str=ext_tx.transaction_date.strftime('%Y-%m-%d') if ext_tx.transaction_date else None,
+                    payment_mode=ext_tx.payment_mode,
+                    entry_source=doc.document_type,
+                    document_id=doc.id
+                )
+                if txn_dict:
+                    ext_tx.confirmation_status = 'CONFIRMED'
+                    imported_count += 1
+                    created_txns.append(txn_dict)
+                else:
+                    failed_count += 1
+            except Exception as e:
+                logger.error(f"Failed to import extracted transaction {ext_tx.id}: {str(e)}")
+                failed_count += 1
 
         doc.processing_status = 'CONFIRMED'
         db.session.commit()
 
+        SynchronizationService.notify_dashboard_updated(user_id)
+        SynchronizationService.notify_transaction_created(user_id, created_txns)
+
         return {
             "document_id": document_id,
-            "confirmed_count": len(created_txns),
+            "imported_count": imported_count,
+            "skipped_count": skipped_count,
+            "failed_count": failed_count,
             "created_transactions": created_txns
         }, None
 
